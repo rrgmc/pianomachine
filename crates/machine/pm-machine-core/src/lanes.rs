@@ -29,8 +29,8 @@
 //! decision](../../../docs/decisions/playback.md#wait-mode-can-wait-for-both-hands-on-two-lanes).
 
 use pm_display::{
-    ChordsFrom, LaneBass, LaneClef, LaneDrums, LaneInstrument, LaneShows, LaneSimplify, LaneType,
-    Layout, Letter, PartKind,
+    ChordsFrom, LaneBass, LaneCapo, LaneClef, LaneDrums, LaneInstrument, LaneShows, LaneSimplify,
+    LaneType, Layout, Letter, PartKind,
 };
 
 /// One lane: its name, what it shows and its switches. Its letter is where it is kept in
@@ -51,6 +51,9 @@ pub struct Lane {
     pub bass: LaneBass,
     /// Which clef it uses on a staff; the grand staff only on a lane of notes.
     pub clef: LaneClef,
+    /// Its capo, which renames the chords it shows to the shapes held: on a lane of chords drawn
+    /// on strings or as names, and on the lyrics' lane.
+    pub capo: LaneCapo,
     /// How a lane of drums splits its hits: a track per sound or per drum.
     pub drums: LaneDrums,
     /// Whether a lane of notes draws them simplified: a strummed chord's repeated keys as one
@@ -717,6 +720,7 @@ impl Lanes {
             out.bass[i] = lane.bass;
             out.instruments[i] = lane.drawn;
             out.clefs[i] = lane.clef;
+            out.capos[i] = lane.capo;
             out.drums[i] = lane.drums;
             out.simplify[i] = lane.simplify;
             out.names[i].clone_from(&lane.name);
@@ -915,6 +919,8 @@ pub struct ByLetter {
     pub instruments: [LaneInstrument; Letter::COUNT],
     /// Each staff lane's clef.
     pub clefs: [LaneClef; Letter::COUNT],
+    /// Each lane's capo.
+    pub capos: [LaneCapo; Letter::COUNT],
     /// How each lane of drums splits its hits.
     pub drums: [LaneDrums; Letter::COUNT],
     /// Whether each lane of notes draws them simplified.

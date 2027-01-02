@@ -1941,6 +1941,43 @@ chord sounding as a chord box does, its frets dotted** (2026-12-06).
   dot's size, a little smaller so the dots stay what the eye goes to, to hold its letter; a dot
   or ring too small for one, on a narrow lane or a short window, goes without.
 
+## A lane can have a capo
+
+**A capo is a setting of a lane: none, or a fret from 1 to 7. The lane then names and draws the shapes
+the player holds, a capo's frets below the chords that sound, and nothing else changes: not the sound,
+the transposition or any other lane** (2027-01-02).
+
+- **Why**: a guitarist with a capo on fret 1 holds an E where an F sounds, and had to work that out
+  for every chord. The idea came from [Muskey](../research/muskey.md#a-capo), which has one for each
+  song.
+- **Of a lane, not of the song**: lanes are for several people playing at once. A pianist beside the
+  guitarist needs the names as they sound, and a second guitarist may have no capo.
+- **Apart from transposing**: a transposition changes what sounds, for everyone. With both, the capo
+  stays on its fret and the shapes follow the new key.
+- **Where chords are read to be held**: lanes of chords on a guitar, on a ukulele or as names, the
+  chord sheet, and the chords over a karaoke lane's words. Keys, a staff and notes show what sounds.
+  The lyrics above the notes are for everyone on the Stage, so they ignore it.
+- **Seven frets at most**: past that, too few frets are left to hold chords on.
+- **With the key known, each fret names the key played in**, as *3, plays in G*, since that is what a
+  guitarist chooses a capo by. The key is the chord sheet's: the file's, or an estimate.
+- **Colors and letters stay those of what sounds**: on the neck, in the falling bars and in *Chord
+  names in root colors*. A color is a pitch on every lane, and the lanes are read side by side.
+- **The lane says that a capo is on, and what sounds**: a name that is not the chord heard would
+  otherwise look like a mistake. The neck has the capo in the nut's place with its fret beside it, and
+  the chord that sounds right of the frets, as its name is at their left. In a narrow lane both are
+  shortened, then left out. A lane of names says both at its foot, a karaoke lane its fret, and the
+  sheet both keys.
+- **A file's own chart is read, not shown as written**, but only over a karaoke lane's words with a
+  capo on, since a shape cannot be named without reading the symbol. What cannot be read is left out,
+  and `N.C.` stays. It follows a transposition there, which
+  [the chart as written](#a-files-own-chord-marks-are-kept-and-can-be-shown-over-the-lyrics) does not.
+- **A setting like the others**: saved with the song's views, in the API and on the phone remote as
+  `capo`, and `--lane-capo C:3` at the start.
+- **No capo is suggested yet.** On common chord progressions and the 18 songs of the pictures,
+  choosing the fret whose shapes are easiest to hold put a capo on fret 5 of a song already in C, for
+  almost no gain. A suggestion has to prefer low frets and appear only for a clear gain, and its limits
+  need real songs first.
+
 ## A lane of chords can be drawn on a musical staff
 
 **`LaneInstrument::Staff` draws a lane of chords as falling mini-staff cards onto a stationary

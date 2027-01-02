@@ -593,6 +593,7 @@ its values in the list's place, the current one checked:
 | **Drawn as** | Chords: **Keys**, **Guitar**, **Ukulele**, **Staff** or **Names**. Notes: **Keys** or **Staff** ([a staff lane](#a-staff-lane-of-notes)). Lyrics: **Karaoke** or **Sheet** ([the chord sheet](#the-chord-sheet)) |
 | **Bass** (chords on keys or a staff) | **Auto**, **On** or **Off** |
 | **Clef** (on a staff) | **Auto**, **Treble** or **Bass**, and on a lane of notes **Grand** |
+| **Capo** (chords on a guitar, a ukulele or as names, and the lyrics) | **None**, or the fret it is on, **1** to **7**, with the key you then play in: **3, plays in G** ([a capo](#a-capo)) |
 | **Simplify** (notes) | **As written** (the default), or **Repeats and octaves merged**: a key struck again and again in the same chord falls as one long note, a dark cut across it at each strike, and of a chord's keys of one letter only the lowest is drawn. For an accompaniment that strums or picks a chord over and over, or doubles it in octaves: the same chords, with far fewer notes to read. The sound is untouched; a lane with the tune is best left as written, as its repeated notes would merge too |
 | **Simplify** (a chord sheet) | **Whole chords** (the default), or **No sevenths or basses**: `G7/B` is written `G`. A detected seventh or bass is wrong more often than the rest of the chord |
 | **Drums** (notes, with a drum part on the lane) | **By drum** (the default), six tracks: every hi-hat on one, every tom on one, and so on; or **Every sound**, a track for each of the thirteen drum sounds |
@@ -680,6 +681,30 @@ in root colors** in the View panel (`--chord-name-colors on`; off at first) to w
 its root note's color, so an F chord is F's blue and an A minor A's magenta.
 
 A lane's settings are saved in the song's views.
+
+### A capo
+
+If you play with a capo, set the fret it is on as the lane's **Capo** (`--lane-capo C:3`). The lane
+then shows the shapes you hold, not the chords that sound: with a capo on fret 1, an F is shown as an
+E. The sound does not change, and neither do the other lanes, so a pianist beside you still reads F.
+To move the song itself to another key, transpose it instead. The capo then stays on its fret, and
+the shapes follow the new key.
+
+- **On a guitar or a ukulele**, the names and the fret numbers are those of the shape, its frets
+  counted from the capo. The neck shows the capo in place of the nut, its fret at the left and the
+  chord that sounds at the right: **sounds F**, or **= F** where there is less room. The colors and
+  the letters on the neck stay those of the notes that sound, as on the other lanes.
+- **With Names**, the names are those of the shapes, and the foot of the lane says **Capo 1 · sounds
+  F**.
+- **On [the chord sheet](#the-chord-sheet)**, the chords are the shapes, and the line at the top gives
+  both keys: **Capo 3, key of G, sounds in Bb**.
+- **On a karaoke lane**, [the chords over the words](#chords-over-the-lyrics) are the shapes, and the
+  foot of the lane says **Capo 3**. The song's own chart is then read rather than shown as the file
+  writes it: `LA-` becomes the name of a shape, such as `F#m`, it follows a transposition, and a mark
+  that is not a chord is left out.
+
+The lyrics above the notes are for everyone, so their chords ignore the capo. A lane of notes, or of
+chords on keys or a staff, has none.
 
 ### Where the lanes stand
 
@@ -883,6 +908,7 @@ Lanes are named by their letter on the command line too:
 | `--lane-instrument C:guitar` | What a lane is drawn as: of chords, `keys`, `guitar`, `ukulele`, `staff` or `names`; of notes, `keys` or `staff`; of lyrics, `keys` (karaoke) or `sheet` |
 | `--lane-bass C:off` | A lane of chords' slash chord bass: `auto`, `on` or `off` |
 | `--lane-clef C:bass` | A lane's clef on a staff: `auto`, `treble` or `bass`, and on a lane of notes `grand` |
+| `--lane-capo C:3` | A lane's [capo](#a-capo), on chords drawn on strings or as names and on the lyrics: `none`, or a fret from `1` to `7` |
 | `--lane-simplify A:on` | Whether a lane of notes draws them simplified, repeats and octaves merged: `off` (the default) or `on`. On a chord sheet, whether its chords are written without sevenths and basses |
 | `--lane-drums D:sounds` | How a lane of drums splits its hits: `drums` (one for each drum, the default) or `sounds` (a track for each sound) |
 | `--i-play A,B` | Turns I play on for lanes A and B |

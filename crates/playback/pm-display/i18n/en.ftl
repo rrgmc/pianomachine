@@ -410,6 +410,7 @@ lanes-setting-from = From
 lanes-setting-drawn = Drawn as
 lanes-setting-bass = Bass
 lanes-setting-clef = Clef
+lanes-setting-capo = Capo
 lanes-setting-drums = Drums
 lanes-setting-simplify = Simplify
 lanes-shows-notes = Notes
@@ -424,6 +425,13 @@ lanes-value-off = Off
 lanes-value-treble = Treble
 lanes-value-bass = Bass
 lanes-value-grand = Grand
+# A lane's capo: on no fret, or on a fret from 1 to 7. With the song's key known, a fret also
+# names the key of the shapes held there, such as "3, plays in G".
+lanes-capo-none = None
+lanes-capo-plays-in = { $fret }, plays in { $key }
+# At the foot of a lane with a capo: its fret, and what the chord held sounds as.
+lanes-capo-at = Capo { $fret }
+lanes-capo-sounds = sounds { $chord }
 lanes-drums-sounds = Every sound
 lanes-drums-drums = By drum
 lanes-simplify-off = As written
@@ -454,6 +462,9 @@ lanes-lyrics-karaoke = Karaoke
 sheet-key = Key: { $key }
 # The same, worked out from the notes, as the file writes none.
 sheet-key-estimated = Key: { $key } (estimated)
+# The same with a capo: $key is the key of the shapes held, $sounds the song's.
+sheet-capo-key = Capo { $fret }, key of { $key }, sounds in { $sounds }
+sheet-capo-key-estimated = Capo { $fret }, key of { $key }, sounds in { $sounds } (estimated)
 sheet-from-chart = Chords: the song's chart
 sheet-from-chord-part = Chords: the chord part's
 # Detected from the notes, and how far they can be believed.

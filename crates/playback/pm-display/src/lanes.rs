@@ -17,6 +17,7 @@
 //! see [the
 //! decision](../../../docs/decisions/interface.md#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape).
 
+use pm_song::KeySignature;
 use sdl3::render::{FRect, WindowCanvas};
 use sm_locale::{Catalog, Locale};
 
@@ -24,7 +25,7 @@ use crate::chord_lane::LaneBass;
 use crate::color::{Rgb, text_on};
 use crate::described::{DescribedLane, DescribedLaneSetting, DescribedOption, LanesDescription};
 use crate::frame::PanelId;
-use crate::fretted::LaneInstrument;
+use crate::fretted::{LaneCapo, LaneInstrument};
 use crate::lane::{ChordsFrom, LaneChoice, LaneShows, Letter, PutOn};
 use crate::list_popup::{Lead, ListItem, ListPopup, SHAPE_ASPECT, badge, lay_shape, new_badge};
 use crate::panels::Sheet;
@@ -87,6 +88,8 @@ pub enum LaneSetting {
     Bass,
     /// The clef of a lane on a staff, of chords or of notes.
     Clef,
+    /// The capo of a lane of chords on strings or as names, or of the lyrics.
+    Capo,
     /// How a lane of notes with a drum part on it splits its hits: by sound or by drum.
     Drums,
     /// Whether a lane of notes draws them simplified: repeats merged, one octave.
@@ -117,6 +120,8 @@ pub struct LaneLine {
     pub bass: LaneBass,
     /// Its clef, on a staff; the grand staff only showing notes.
     pub clef: LaneClef,
+    /// Its capo, on a lane of chords drawn on strings or as names, and on the lyrics' lane.
+    pub capo: LaneCapo,
     /// How it splits its hits, as a lane of drums.
     pub drums: LaneDrums,
     /// Whether it draws its notes simplified, as a lane of notes.
@@ -212,6 +217,9 @@ pub struct LanesView<'a> {
     /// *New lane* and the parts on no lane show. Off, the panel shows the lanes and their parts
     /// alone; with no lane yet it is edited whatever this says, as there is nothing else to do.
     pub editing: bool,
+    /// The key the song starts in, as it sounds, for a lane's capo to name the key it is played
+    /// in; `None` where it is not known.
+    pub key: Option<KeySignature>,
     /// The song's chord part, for a part's lane chip list to end in *Set as chord part*; `None`
     /// for a song with no part that names chords.
     pub chord_part: Option<&'a ChordPartChoice>,
@@ -258,6 +266,8 @@ pub enum LanesHit {
     Bass(Letter, LaneBass),
     /// A lane's clef on a staff, picked.
     Clef(Letter, LaneClef),
+    /// A lane's capo, picked.
+    Capo(Letter, LaneCapo),
     /// How a lane of drums splits its hits, picked.
     Drums(Letter, LaneDrums),
     /// Whether a lane of notes draws them simplified, picked.
@@ -1768,6 +1778,27 @@ fn clef_word(words: &Catalog, clef: LaneClef) -> String {
         .into_owned()
 }
 
+/// What a capo `capo` says: none, or its fret, and with the song's `key` known the key the player
+/// reads with it there: "3, plays in G".
+fn capo_word(words: &Catalog, capo: LaneCapo, key: Option<KeySignature>) -> String {
+    if !capo.is_on() {
+        return words.msg("lanes-capo-none").into_owned();
+    }
+    let fret = capo.name();
+    match key {
+        Some(key) => words
+            .msg_with(
+                "lanes-capo-plays-in",
+                &[
+                    ("fret", fret.into()),
+                    ("key", key.transposed(capo.down()).name().into()),
+                ],
+            )
+            .into_owned(),
+        None => fret.to_owned(),
+    }
+}
+
 /// What `lane` is drawn as, read for what it shows: a lane of notes draws keys or a staff alone.
 fn drawn_of(lane: &LaneLine) -> LaneInstrument {
     match lane.shows {
@@ -1797,6 +1828,7 @@ fn setting_word(words: &Catalog, setting: LaneSetting) -> String {
             LaneSetting::Drawn => "lanes-setting-drawn",
             LaneSetting::Bass => "lanes-setting-bass",
             LaneSetting::Clef => "lanes-setting-clef",
+            LaneSetting::Capo => "lanes-setting-capo",
             LaneSetting::Drums => "lanes-setting-drums",
             LaneSetting::Simplify => "lanes-setting-simplify",
         })
@@ -1854,10 +1886,10 @@ fn lane_label(words: &Catalog, lane: &LaneLine) -> String {
 /// The settings a lane's list has a row for: what it shows (not on a dedicated lane, whose kind
 /// is fixed), and for a lane of chords its source (with no part on it: with parts, its chords are
 /// theirs), what it is drawn as, its bass (on keys or a staff, as a shape held on strings has its
-/// bass in it) and its clef (on a staff); for a lane of notes, what it is drawn as (keys or a
+/// bass in it), its clef (on a staff) and its capo (on strings or as names); for a lane of notes, what it is drawn as (keys or a
 /// staff), its clef on a staff, whether it simplifies its notes, and with a drum part of `parts`
-/// on it, how its drums are split; for the lyrics, what they are drawn as, and on a sheet where
-/// its chords come from and how they are written.
+/// on it, how its drums are split; for the lyrics, what they are drawn as, their chords' capo, and
+/// on a sheet where its chords come from and how they are written.
 fn settings_of(lane: &LaneLine, parts: &[PartLine]) -> Vec<LaneSetting> {
     let mut settings = Vec::new();
     if !lane.dedicated() {
@@ -1888,24 +1920,38 @@ fn settings_of(lane: &LaneLine, parts: &[PartLine]) -> Vec<LaneSetting> {
         if lane.drawn == LaneInstrument::Staff {
             settings.push(LaneSetting::Clef);
         }
+        if matches!(
+            lane.drawn,
+            LaneInstrument::Guitar | LaneInstrument::Ukulele | LaneInstrument::Names
+        ) {
+            settings.push(LaneSetting::Capo);
+        }
     }
     if lane.shows == LaneShows::Lyrics {
         settings.push(LaneSetting::Drawn);
         if drawn_of(lane) == LaneInstrument::Sheet {
-            settings.extend([LaneSetting::From, LaneSetting::Simplify]);
+            settings.extend([LaneSetting::From, LaneSetting::Capo, LaneSetting::Simplify]);
+        } else {
+            settings.push(LaneSetting::Capo);
         }
     }
     settings
 }
 
-/// The value `setting` of `lane` has, worded.
-fn setting_value(words: &Catalog, lane: &LaneLine, setting: LaneSetting) -> String {
+/// The value `setting` of `lane` has, worded, in a song in `key`.
+fn setting_value(
+    words: &Catalog,
+    lane: &LaneLine,
+    setting: LaneSetting,
+    key: Option<KeySignature>,
+) -> String {
     match setting {
         LaneSetting::Shows => shows_word(words, lane.shows),
         LaneSetting::From => from_word(words, lane.from),
         LaneSetting::Drawn => drawn_as_word(words, lane.shows, drawn_of(lane)),
         LaneSetting::Bass => bass_word(words, lane.bass),
         LaneSetting::Clef => clef_word(words, clef_of(lane)),
+        LaneSetting::Capo => capo_word(words, lane.capo, key),
         LaneSetting::Drums => drums_word(words, lane.drums),
         LaneSetting::Simplify => simplify_word(words, lane.shows, lane.simplify),
     }
@@ -1994,7 +2040,10 @@ pub fn lane_summary(locale: Locale, view: &LanesView, letter: Letter) -> Vec<Str
                 "lanes-summary-setting",
                 &[
                     ("setting", setting_word(words, setting).into()),
-                    ("value", setting_value(words, lane, setting).into()),
+                    (
+                        "value",
+                        setting_value(words, lane, setting, view.key).into(),
+                    ),
                 ],
             )
             .into_owned()
@@ -2068,7 +2117,7 @@ fn list_items(
                         setting_word(words, setting),
                         LanesHit::Setting(letter, setting),
                     )
-                    .detail(setting_value(words, lane, setting))
+                    .detail(setting_value(words, lane, setting, view.key))
                     .more()
                 }))
                 .collect();
@@ -2135,6 +2184,13 @@ fn list_items(
                             .checked(clef_of(lane) == clef)
                     }),
                 ),
+                LaneSetting::Capo => items.extend(LaneCapo::ALL.map(|capo| {
+                    ListItem::item(
+                        capo_word(words, capo, view.key),
+                        LanesHit::Capo(letter, capo),
+                    )
+                    .checked(lane.capo == capo)
+                })),
                 LaneSetting::Drums => items.extend(LaneDrums::ALL.map(|drums| {
                     ListItem::item(drums_word(words, drums), LanesHit::Drums(letter, drums))
                         .checked(lane.drums == drums)
@@ -2305,7 +2361,7 @@ impl LanesView<'_> {
                     .map(|setting| DescribedLaneSetting {
                         setting,
                         label: setting_word(words, setting),
-                        value: setting_value(words, lane, setting),
+                        value: setting_value(words, lane, setting, self.key),
                         options: options(list_items(
                             words,
                             self,
@@ -2376,6 +2432,7 @@ mod tests {
             drawn: LaneInstrument::Keys,
             bass: LaneBass::Auto,
             clef: LaneClef::Auto,
+            capo: LaneCapo::NONE,
             drums: LaneDrums::Drums,
             simplify: LaneSimplify::Off,
             wait: None,
@@ -2443,6 +2500,45 @@ mod tests {
     }
 
     #[test]
+    fn a_capos_frets_name_the_key_played_in() {
+        let (parts, mut lanes) = song();
+        lanes[2].drawn = LaneInstrument::Guitar;
+        lanes[2].capo = LaneCapo::ALL[3];
+        let c = letter(2);
+        let list = LanesList::Setting(c, LaneSetting::Capo);
+        let rows = |v: &LanesView| -> Vec<(String, bool)> {
+            list_items(words(), v, list, true)
+                .into_iter()
+                .filter_map(|row| match row {
+                    ListItem::Item { words, checked, .. } => Some((words, checked)),
+                    _ => None,
+                })
+                .collect()
+        };
+        let plain = rows(&view(&parts, &lanes));
+        assert_eq!(plain.len(), 8);
+        assert_eq!(plain[0], ("None".to_owned(), false));
+        assert_eq!(plain[3], ("3".to_owned(), true), "no key known");
+        let keyed = LanesView {
+            key: KeySignature::from_name("Bb"),
+            ..view(&parts, &lanes)
+        };
+        assert_eq!(rows(&keyed)[3], ("3, plays in G".to_owned(), true));
+        let described = keyed.describe(Locale::English);
+        let capo = (described.lanes[2].settings.iter())
+            .find(|s| s.setting == LaneSetting::Capo)
+            .unwrap();
+        assert_eq!(capo.value, "3, plays in G");
+        assert_eq!(capo.options[3].hit, LanesHit::Capo(c, LaneCapo::ALL[3]));
+        // The lyrics have one on a sheet and as a karaoke screen's rows alike.
+        let mut lyrics = lane(3, LaneShows::Lyrics, vec![]);
+        for drawn in LaneInstrument::LYRICS {
+            lyrics.drawn = drawn;
+            assert!(settings_of(&lyrics, &parts).contains(&LaneSetting::Capo));
+        }
+    }
+
+    #[test]
     fn an_unnamed_lane_is_called_by_its_default_name() {
         let mut lane = lane(0, LaneShows::Notes, vec![0]);
         let label = |lane: &LaneLine| lane.choice(Locale::English).label;
@@ -2477,6 +2573,7 @@ mod tests {
             remove_armed: None,
             timelines: None,
             editing: true,
+            key: None,
             chord_part: None,
         }
     }
@@ -3243,11 +3340,13 @@ mod tests {
         lanes[2].drawn = LaneInstrument::Guitar;
         let v = view(&parts, &lanes);
         assert!(!hits(&v, LanesList::Settings(c)).contains(&setting(LaneSetting::Bass)));
+        assert!(hits(&v, LanesList::Settings(c)).contains(&setting(LaneSetting::Capo)));
         lanes[2].drawn = LaneInstrument::Staff;
         let v = view(&parts, &lanes);
         let staff = hits(&v, LanesList::Settings(c));
         assert!(staff.contains(&setting(LaneSetting::Bass)));
         assert!(staff.contains(&setting(LaneSetting::Clef)));
+        assert!(!staff.contains(&setting(LaneSetting::Capo)), "no strings");
         // A lane of notes offers how its drums are split only with a drum part on it.
         let b = letter(1);
         let drums = LanesHit::Setting(b, LaneSetting::Drums);

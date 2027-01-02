@@ -17,8 +17,11 @@
 //! The lane's keys are fitted to every chord of the song at once ([`Voicing::range`]), so they
 //! stay still and as wide as they can be.
 
+use std::borrow::Cow;
+
 use pm_song::{Chord, ChordSpan, ChordSymbol, Song, read_chart};
 
+use crate::fretted::LaneCapo;
 use crate::keyboard::KeyRange;
 
 /// What a lane shows: its parts' notes, or chords. A lane of drums and one the lyrics have to
@@ -193,6 +196,15 @@ impl Voiced {
             .chain(self.keys.iter().copied())
             .collect()
     }
+
+    /// Its name on a lane with `capo`: with one, the name of the shape held.
+    pub fn held_name(&self, capo: LaneCapo) -> Cow<'_, str> {
+        if capo.is_on() {
+            Cow::Owned(capo.shape(self.chord).to_string())
+        } else {
+            Cow::Borrowed(&self.name)
+        }
+    }
 }
 
 /// A song's chords as a lane of chords plays them.
@@ -213,16 +225,15 @@ impl Voicing {
             .take_while(move |c| c.start_us <= until_us)
     }
 
-    /// The name of the last chord to start at or before `now_us`, as the lanes' corner names it
+    /// The last chord to start at or before `now_us`, as the lanes' corner names it
     /// ([`roll_chords::last_passed`](crate::roll_chords::last_passed)): sounding or not, `None`
     /// before the first and once it ended more than `linger_us` ago.
-    pub fn last_passed(&self, now_us: u64, linger_us: u64) -> Option<&str> {
+    pub fn last_passed(&self, now_us: u64, linger_us: u64) -> Option<&Voiced> {
         let passed = self.chords.partition_point(|c| c.start_us <= now_us);
         passed
             .checked_sub(1)
             .map(|i| &self.chords[i])
             .filter(|c| now_us <= c.end_us.saturating_add(linger_us))
-            .map(|c| c.name.as_str())
     }
 }
 
@@ -423,7 +434,7 @@ mod tests {
             span(300, 400, chord(7, ChordKind::Maj)),
         ])
         .unwrap();
-        let last = |now| voiced.last_passed(now, 50);
+        let last = |now| voiced.last_passed(now, 50).map(|c| c.name.as_str());
         assert_eq!(last(50), None, "before the first");
         assert_eq!(last(100), Some("C"), "as it starts");
         assert_eq!(last(250), Some("C"), "kept a while past its end");

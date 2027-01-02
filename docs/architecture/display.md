@@ -293,7 +293,7 @@ The font is `text::even`'s, a monospace one of the system's, loaded at 2.8 times
 the size's share, when a sheet is first drawn at that size (`App::sheet_text`), and drawn smaller to
 fit.
 
-`Screen::sheet_chords` makes the chords once for a look (`SheetLook`: source and triads only) and a
+`Screen::sheet_chords` makes the chords once for a look (`SheetLook`: source, capo and triads only) and a
 chord part, and the layout is kept until its size, font or chords change. The screen is made for
 one song and one transposition, so neither is in the key.
 
@@ -534,6 +534,18 @@ string), height on the neck, stretch, strings left out (only at the edges, more 
 high end), a missing fifth, and a held bass with an open string after it; an open string
 only with no fret past `OPEN_REACH`; on a guitar (`Tuning::bass_first`) the lowest note is
 the chord's bass. Its tests hold it to the shapes chord charts print.
+
+**A capo** is a `LaneCapo` (`fretted.rs`), by lane in `Shown::lane_capos`. Voicings are shared between
+lanes, so they hold the chords that sound, and a lane's capo is applied as it is drawn:
+`LaneCapo::shape` gives the chord held, which is what `Screen::fingering` is asked for and
+`Voiced::held_name` names, while `Fingering::sounding` gives the notes heard, which the colors and
+letters go by. `draw_chord_lanes` reads it only on strings and names. The lyrics' lane takes its own
+from the app: `SheetLook::capo` for a sheet, and `LyricsView::capo` for the karaoke rows, whose marks
+`Screen::lyrics_held` reads with `read_symbol` and names again. `LyricsView::written` tells it that
+they are the chart's, which the transposition has not moved. `Screen::key` is the song's key as it
+sounds, the file's or `estimate_key`'s (kept as `guessed_key`), for the sheet and, as
+`LanesView::key`, for the words of each fret.
+
 `Screen::for_song` voices the chart (`chord_lane::chart_spans`); `Screen::lane_voicing` picks a
 lane's: with melodic parts played on it, the chords of their notes; with none, by its `LaneType`,
 the chart's, the chord part's or every melodic part's; each, from `Screen::parts_voicing`, the

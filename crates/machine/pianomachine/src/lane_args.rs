@@ -1,8 +1,7 @@
 //! The command line's lane options: lanes named by their letter, A to F, as the Lanes panel names
 //! them. `--lane B:3,4` puts parts 3 and 4 on lane B; `--lane-name`, `--lane-type`,
-//! `--lane-bass`, `--lane-instrument`, `--lane-clef`, `--lane-drums` and `--lane-simplify` set a
-//! lane's settings; `--i-play`,
-//! `--lane-solo` and `--lane-hide` its switches; `--layout` where the lanes stand, as the layout's
+//! `--lane-bass`, `--lane-instrument`, `--lane-clef`, `--lane-capo`, `--lane-drums` and
+//! `--lane-simplify` set a lane's settings; `--i-play`, `--lane-solo` and `--lane-hide` its switches; `--layout` where the lanes stand, as the layout's
 //! text (`A:40|(B/C)`, see [`Layout::parse`]). A lane given as a number, as before the letters,
 //! is refused with the letter form, and so is `--lyrics-lane`, which a lane of lyrics replaced.
 //!
@@ -15,20 +14,21 @@ use std::ffi::OsString;
 
 use anyhow::{Context, Result, anyhow, bail};
 use pm_display::{
-    ChordsFrom, LaneBass, LaneClef, LaneDrums, LaneInstrument, LaneShows, LaneSimplify, Layout,
-    LayoutError, Letter,
+    ChordsFrom, LaneBass, LaneCapo, LaneClef, LaneDrums, LaneInstrument, LaneShows, LaneSimplify,
+    Layout, LayoutError, Letter,
 };
 use pm_machine_core::args::part_numbers;
 use pm_machine_core::lanes::{Lane, Lanes};
 
 /// Every option [`LaneArgs::take`] reads.
-pub const OPTIONS: [&str; 13] = [
+pub const OPTIONS: [&str; 14] = [
     "--lane",
     "--lane-name",
     "--lane-type",
     "--lane-bass",
     "--lane-instrument",
     "--lane-clef",
+    "--lane-capo",
     "--lane-drums",
     "--lane-simplify",
     "--i-play",
@@ -84,6 +84,8 @@ pub struct LaneArgs {
     pub drawn: Vec<(Letter, LaneInstrument)>,
     /// Which clef lanes on a staff use (`--lane-clef C:bass`); `grand` on a lane of notes.
     pub clefs: Vec<(Letter, LaneClef)>,
+    /// Where lanes have a capo (`--lane-capo C:3`).
+    pub capos: Vec<(Letter, LaneCapo)>,
     /// How lanes of drums split their hits (`--lane-drums D:sounds`).
     pub drums: Vec<(Letter, LaneDrums)>,
     /// Which lanes of notes draw them simplified (`--lane-simplify A:on`).
@@ -109,6 +111,7 @@ impl LaneArgs {
             "--lane-bass" => self.bass.push(lane_bass(value)?),
             "--lane-instrument" => self.drawn.push(lane_instrument(value)?),
             "--lane-clef" => self.clefs.push(lane_clef(value)?),
+            "--lane-capo" => self.capos.push(lane_capo(value)?),
             "--lane-drums" => self.drums.push(lane_drums(value)?),
             "--lane-simplify" => self.simplify.push(lane_simplify(value)?),
             "--i-play" => self.i_play.extend(letters(option, value)?),
@@ -131,6 +134,7 @@ impl LaneArgs {
             && self.bass.is_empty()
             && self.drawn.is_empty()
             && self.clefs.is_empty()
+            && self.capos.is_empty()
             && self.drums.is_empty()
             && self.simplify.is_empty()
             && self.i_play.is_empty()
@@ -148,6 +152,7 @@ fn example(option: &str) -> &'static str {
         "--lane-bass" => "C:off",
         "--lane-instrument" => "C:guitar",
         "--lane-clef" => "C:bass",
+        "--lane-capo" => "C:3",
         "--lane-drums" => "D:sounds",
         "--lane-simplify" => "A:on",
         "--i-play" => "A,B",
@@ -242,6 +247,15 @@ pub fn lane_clef(value: Option<&str>) -> Result<(Letter, LaneClef)> {
     let clef = LaneClef::from_name(clef)
         .with_context(|| format!("--lane-clef needs {needs}, such as C:bass"))?;
     Ok((lane, clef))
+}
+
+/// A lane and the fret its capo is on from `--lane-capo`, such as `C:3`, or `C:none`.
+pub fn lane_capo(value: Option<&str>) -> Result<(Letter, LaneCapo)> {
+    let needs = "a lane and none or a fret from 1 to 7";
+    let (lane, capo) = lane_and("--lane-capo", value, needs)?;
+    let capo = LaneCapo::from_name(capo)
+        .with_context(|| format!("--lane-capo needs {needs}, such as C:3"))?;
+    Ok((lane, capo))
 }
 
 /// A lane and whether it draws its notes simplified, from `--lane-simplify`, such as `A:on`.
@@ -454,6 +468,9 @@ pub fn apply(
     for &(letter, clef) in &args.clefs {
         standing(&mut built, &part, letter, "--lane-clef")?.clef = clef;
     }
+    for &(letter, capo) in &args.capos {
+        standing(&mut built, &part, letter, "--lane-capo")?.capo = capo;
+    }
     for &(letter, drums) in &args.drums {
         standing(&mut built, &part, letter, "--lane-drums")?.drums = drums;
     }
@@ -589,6 +606,9 @@ mod tests {
             (l("A"), LaneSimplify::On)
         );
         assert!(refused(lane_simplify(Some("A:yes"))).contains("on or off"));
+        assert_eq!(lane_capo(Some("C:3")).unwrap(), (l("C"), LaneCapo::ALL[3]));
+        assert_eq!(lane_capo(Some("C:none")).unwrap().1, LaneCapo::NONE);
+        assert!(refused(lane_capo(Some("C:8"))).contains("none or a fret from 1 to 7"));
         for (option, given) in [
             ("--lane-bass", lane_bass(Some("2:off")).map(|_| ())),
             (
@@ -624,6 +644,7 @@ mod tests {
             ("--lane-bass", "C:off"),
             ("--lane-instrument", "C:guitar"),
             ("--lane-clef", "C:bass"),
+            ("--lane-capo", "C:3"),
             ("--i-play", "A,B"),
             ("--lane-solo", "A"),
             ("--lane-hide", "C"),
@@ -641,6 +662,7 @@ mod tests {
         assert_eq!(args.bass, [(l("C"), LaneBass::Off)]);
         assert_eq!(args.drawn, [(l("C"), LaneInstrument::Guitar)]);
         assert_eq!(args.clefs, [(l("C"), LaneClef::Bass)]);
+        assert_eq!(args.capos, [(l("C"), LaneCapo::ALL[3])]);
         assert_eq!(args.i_play, [l("A"), l("B")]);
         assert_eq!(args.solo, [l("A")]);
         assert_eq!(args.hide, [l("C")]);
@@ -677,6 +699,7 @@ mod tests {
             ("--lane-instrument", "C:guitar"),
             ("--lane-bass", "C:off"),
             ("--lane-clef", "C:bass"),
+            ("--lane-capo", "C:3"),
             ("--i-play", "A"),
             ("--lane-solo", "B"),
             ("--lane-hide", "C"),
@@ -713,6 +736,7 @@ mod tests {
             (chords.drawn, chords.bass, chords.clef, chords.hidden),
             (LaneInstrument::Guitar, LaneBass::Off, LaneClef::Bass, true)
         );
+        assert_eq!(chords.capo, LaneCapo::ALL[3]);
         assert_eq!(lanes.lyrics_lane(), Some(d));
 
         let mut with_chart = Lanes::new(5);

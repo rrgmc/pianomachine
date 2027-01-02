@@ -16,7 +16,7 @@ copied or ported.
 
 | Idea | Worth it here (inferred) |
 |---|---|
-| [A capo](#a-capo) for the chords | Yes, the first to take: small, and it serves views that exist |
+| [A capo](#a-capo) for the chords | Yes, the first to take: small, and it serves views that exist. [Done](../decisions/display.md#a-lane-can-have-a-capo) 2027-01-02, a setting of a lane |
 | [A string and a fret for each note](#a-string-and-a-fret-for-each-note) | Yes, as a start for the planned fretboard, with a look ahead added |
 | [A still page that turns by halves](#a-still-page-that-turns-by-halves) | Yes, if a page of tab or notation is ever made |
 | [Smaller ideas](#smaller-ideas) | Some |
@@ -46,21 +46,17 @@ A capo is a clamp on a guitar's neck that raises every string by as many semiton
 - **Verified**: Muskey keeps a capo per song, from none to fret 11. It moves the chord names over the
   lyrics down by that many semitones, and counts tab frets from the capo. A note too low for a string
   with the capo on goes to another string. The same capo serves the lyrics and the tab.
-- **Verified**: PianoMachine has none. Its guitar lanes, its chord sheet and the chords over the lyrics
+- **Verified**: PianoMachine had none when this was written. Its guitar lanes, its chord sheet and the chords over the lyrics
   always name the chords as they sound, or as the file's chart writes them.
 - **Inferred**: it suits the three places a guitarist reads chords here. With a capo on fret 1, a song
   in F reads in E.
 - **Inferred**: the app could also suggest a capo. The search in
   [`fretted.rs`](../../crates/playback/pm-display/src/fretted.rs) already scores how hard each chord is
   to hold, so the best capo is the one whose chords score easiest over the song. Muskey does not do
-  this.
+  this. Tried since, the easiest score alone gives poor advice.
 
-Open questions:
-
-- Whether the capo belongs to a lane or to the song. A pianist beside the guitarist needs the names as
-  they sound.
-- What it does to a file's own chart, which is shown as written and does not follow a transposition.
-- Whether a ukulele lane takes one too.
+[The decision](../decisions/display.md#a-lane-can-have-a-capo) settles what was left open here: the capo
+is a lane's, a ukulele lane has one too, and a file's own chart is read where a capo is on.
 
 ## A string and a fret for each note
 

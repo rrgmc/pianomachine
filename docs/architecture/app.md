@@ -370,8 +370,8 @@ events until Enter or Esc, and a click elsewhere keeps it.
 
 `lane_args` reads the lane options by letter, wired into `parse_args`: `LaneArgs::take` reads one of
 `lane_args::OPTIONS` (`--lane B:3,4`, `--lane-name`, `--lane-type` with `notes`, `chords`, `chart`,
-`detected`, `chord-part` or `lyrics`, `--lane-bass`, `--lane-instrument`, `--lane-clef`, `--lane-drums`, `--i-play`,
-`--lane-solo`, `--lane-hide`), refusing a lane given as a number with the letter form,
+`detected`, `chord-part` or `lyrics`, `--lane-bass`, `--lane-instrument`, `--lane-clef`, `--lane-capo`, `--lane-drums`,
+`--lane-simplify`, `--i-play`, `--lane-solo`, `--lane-hide`), refusing a lane given as a number with the letter form,
 `--lane-type X:parts` with `detected`, and `--lyrics-lane` with `--lane-type D:lyrics`. `--part`
 fills `LaneArgs::played`. `Loaded::switch_from` runs `lane_args::apply`, which builds them on the
 song's `Lanes` through `Lanes::restore`, keeping the lanes no option changes: `--part`'s parts go on

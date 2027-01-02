@@ -102,6 +102,72 @@ impl LaneInstrument {
     }
 }
 
+/// Where a lane's capo is: on no fret, or on one from 1 to [`LaneCapo::MOST`]. It says which
+/// shapes the player holds and never what sounds: a chord is held as the shape that many
+/// semitones lower, so an F with a capo on the first fret is an E. Read on a lane of chords drawn
+/// as a guitar, a ukulele or names, and on the lane of lyrics.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct LaneCapo(u8);
+
+impl LaneCapo {
+    /// The highest fret a capo goes on: past it a neck has too few frets left to hold chords on.
+    pub const MOST: u8 = 7;
+
+    /// No capo.
+    pub const NONE: LaneCapo = LaneCapo(0);
+
+    /// Every place, in the order the Lanes panel offers them: none, then each fret.
+    pub const ALL: [LaneCapo; Self::MOST as usize + 1] = [
+        LaneCapo(0),
+        LaneCapo(1),
+        LaneCapo(2),
+        LaneCapo(3),
+        LaneCapo(4),
+        LaneCapo(5),
+        LaneCapo(6),
+        LaneCapo(7),
+    ];
+
+    /// The fret it is on; 0 for none.
+    #[must_use]
+    pub fn fret(self) -> u8 {
+        self.0
+    }
+
+    /// Whether there is one.
+    #[must_use]
+    pub fn is_on(self) -> bool {
+        self != Self::NONE
+    }
+
+    /// The semitones from what sounds to the shape held: the capo's fret, downward.
+    #[must_use]
+    pub fn down(self) -> i8 {
+        -(self.0 as i8)
+    }
+
+    /// The shape held for `chord` to sound.
+    #[must_use]
+    pub fn shape(self, chord: Chord) -> Chord {
+        chord.transposed(self.down())
+    }
+
+    /// Its name in the song's views and for `--lane-capo`: `none`, or the fret.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        ["none", "1", "2", "3", "4", "5", "6", "7"][usize::from(self.0)]
+    }
+
+    /// The capo named `name`, as [`LaneCapo::name`] gives it; `0` is none too.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        if name == "0" {
+            return Some(Self::NONE);
+        }
+        Self::ALL.into_iter().find(|c| c.name() == name)
+    }
+}
+
 /// A fretted instrument's strings and how its chords are held.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Tuning {
@@ -157,13 +223,24 @@ impl Fingering {
         }
     }
 
-    /// The notes it sounds, string by string, with `tuning`; `None` for a string left out.
+    /// The notes it sounds, string by string, with `tuning` and no capo; `None` for a string left
+    /// out.
     pub fn notes<'a>(&'a self, tuning: &'a Tuning) -> impl Iterator<Item = Option<u8>> + 'a {
+        self.sounding(tuning, LaneCapo::NONE)
+    }
+
+    /// The notes it sounds held behind `capo`, which its frets are counted from, as
+    /// [`Fingering::notes`] gives them.
+    pub fn sounding<'a>(
+        &'a self,
+        tuning: &'a Tuning,
+        capo: LaneCapo,
+    ) -> impl Iterator<Item = Option<u8>> + 'a {
         tuning
             .strings
             .iter()
             .zip(&self.frets)
-            .map(|(&open, fret)| fret.map(|f| open + f))
+            .map(move |(&open, fret)| fret.map(|f| open + capo.fret() + f))
     }
 
     /// As a chord chart writes it, low string first: `x32010`, a fret past 9 in brackets.
@@ -365,6 +442,33 @@ mod tests {
         finger(chord(name), &GUITAR)
             .unwrap_or_else(|| panic!("no {name}"))
             .chart()
+    }
+
+    #[test]
+    fn a_capo_holds_the_shape_below_and_sounds_the_chord() {
+        let first = LaneCapo::from_name("1").unwrap();
+        let shape = first.shape(chord("F"));
+        assert_eq!(shape.to_string(), "E");
+        let held = finger(shape, &GUITAR).unwrap();
+        assert_eq!(held.chart(), "022100");
+        // Each string sounds a semitone over the open E: F C F A C F.
+        let notes: Vec<u8> = held.sounding(&GUITAR, first).flatten().collect();
+        assert_eq!(notes, [41, 48, 53, 57, 60, 65]);
+        // A slash chord's bass moves with it.
+        let third = LaneCapo::from_name("3").unwrap();
+        assert_eq!(third.shape(chord("Bb/D")).to_string(), "G/B");
+        assert_eq!(LaneCapo::NONE.shape(chord("F")), chord("F"));
+    }
+
+    #[test]
+    fn a_capo_is_found_by_its_name() {
+        for (capo, fret) in LaneCapo::ALL.into_iter().zip(0..) {
+            assert_eq!((capo.fret(), capo.is_on()), (fret, fret > 0));
+            assert_eq!(LaneCapo::from_name(capo.name()), Some(capo));
+        }
+        assert_eq!(LaneCapo::from_name("0"), Some(LaneCapo::NONE));
+        assert_eq!(LaneCapo::from_name("8"), None);
+        assert_eq!(LaneCapo::default(), LaneCapo::NONE);
     }
 
     #[test]
