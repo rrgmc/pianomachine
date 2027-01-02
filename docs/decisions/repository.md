@@ -259,26 +259,24 @@ Windows and macOS run on every push to `master` and on changes to the workflows,
 or the lockfile, since CI time is the main cost and those two catch little a Linux build misses.
 Docs-only and version-only changes build nothing; the iOS app is built only by `release.yml`.
 
-**Windows and macOS also run in the merge queue and on every release tag, and on a pull request
-that changes code only that platform compiles** (2026-12-07). The queue is the last run before a
-change reaches `master`, so a fault on one platform stops there rather than after the merge; and
-`release.yml` calls `ci.yml` on the tag and fills the draft only when it passes, so nothing is
-released that the full CI has not seen. The label `ci:full` runs every platform on one pull
-request.
+**Windows and macOS also run on every release tag, and on a pull request that changes code only
+that platform compiles** (2026-12-07). `release.yml` calls `ci.yml` on the tag and fills the draft
+only when it passes, so nothing is released that the full CI has not seen. The label `ci:full` runs
+every platform on one pull request.
 
 Until then the repository merged locally and had no CI, which let a break on one platform reach
 `master` unseen until the next release built it.
 
-**While many pull requests wait to merge at once, they go through GitHub's merge queue**
-(2026-12-07). Several sessions opening pull requests together each had to update their branch and
-run CI again whenever another one merged first. The queue tests one group at a time, of up to five
-pull requests, and merges the group when its newest commit passes `CI ok`, so branches no longer
-need to be up to date. `merge-queue` in `.github/personal-rules.yml` records whether it is on;
-`/personal-rules:merge-queue off` turns it off once the pace settles.
+**The merge queue is off** (2027-01-02). Pull requests went through GitHub's merge queue from
+2026-12-07, while several sessions opened them together and each had to update its branch and run CI
+again whenever another one merged first. The pace has settled: since 2026-12-24 at most two were
+open at once, and a lone one waited up to ten minutes in the queue for a second. The cost is that a
+fault on a platform the pull request did not build shows on `master` after the merge, where every
+push builds every platform. `merge-queue` in `.github/personal-rules.yml` records the state, and
+`/personal-rules:merge-queue on` brings the queue back for another busy time.
 
-**A push to `master` no longer builds macOS and iOS; a daily run does** (2027-01-01). This replaces
-the macOS part of the rule above. The queue has already built that commit on every platform, so
-another macOS run finds nothing new. Linux, Windows and Android still build on the push, which keeps
-their caches fresh. The daily run keeps those of macOS and iOS fresh, and builds nothing on a day
-when no code reached `master`. `queue-cleanup.yml` cancels the runs that
-the queue abandons after a failure, and the Actions variable `CI_PAUSED` can pause CI.
+**With the queue on, a push to `master` does not build macOS and iOS; a daily run does**
+(2027-01-01). The queue has then built that commit on every platform. With the queue off, the push
+builds them and the daily run builds nothing.
+
+**The Actions variable `CI_PAUSED` can pause CI** (2027-01-01).
