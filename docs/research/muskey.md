@@ -87,6 +87,8 @@ group it moves four tenths of the way to the new frets.
   neck. The weights need measuring on real parts.
 - **Inferred**: files that give each string its own channel hold the answer, so they can score any
   method. The decision asks for a measurement on the corpus before the method is settled.
+- **Measured since**, in [its own note](fingering.md): looking ahead does better than these costs, and no
+  file of the songs at hand gives each string a channel.
 
 ## A still page that turns by halves
 
