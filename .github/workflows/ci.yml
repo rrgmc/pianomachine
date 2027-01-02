@@ -22,30 +22,30 @@ run-name: >-
 # | ios       | macos            | clippy over the iOS static library, for the device                 |
 # | changelog | ubuntu           | a fragment in changelog.d/, on pull requests                       |
 #
-# Pull requests build on Linux only. Windows, macOS, Android and iOS run in the merge queue, on a
-# release tag (release.yml calls this workflow before it fills the draft), with
+# Pull requests build on Linux only. Windows, macOS, Android and iOS run on every push to master, on
+# a release tag (release.yml calls this workflow before it fills the draft), with
 # the label `ci:full`, and on changes that can break one platform and not another (workflows, the
 # toolchain pin, the lockfile). A pull request that changes code only one of them compiles runs
 # that one too: see `platforms` and `components` below. The iOS and Android apps themselves are
 # built by release.yml, from a tag.
 #
-# A push to master brings a commit that the queue has built everywhere, so it leaves out macOS and
-# iOS, and builds the rest again to keep their caches fresh. A daily run on
-# master (`refresh`) does the same for macOS and iOS, when code reached master that day.
+# The merge queue is off (`merge-queue` in .github/personal-rules.yml). While it is on, it builds
+# every platform before the merge, a push to master leaves out macOS and iOS, and a daily run on
+# master (`refresh`) builds those two when code reached master that day.
 
 on:
   push:
     branches: [master]
   # labeled/unlabeled: the label ci:full runs every platform; adding or removing it re-runs CI.
-  # Do not add it by default: it builds macOS, which the merge queue builds anyway.
+  # Do not add it by default: it builds macOS, which the push to master builds anyway.
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
   # The merge queue's runs, while the queue is on; they build every platform.
   merge_group:
   # release.yml runs every job here on the tag before it fills the draft.
   workflow_call:
-  # Once a day: macOS and iOS, which pushes to master leave out. It builds nothing when no code
-  # reached master since the day before.
+  # Once a day, while the merge queue is on: macOS and iOS, which pushes to master then leave out. It
+  # builds nothing when no code reached master since the day before, or while the queue is off.
   schedule:
     - cron: '23 5 * * *'
   workflow_dispatch:
@@ -194,8 +194,9 @@ jobs:
 
   # Clippy over the Android native library, both ABIs (tools/port/machine/android/lint.sh): code
   # only Android compiles, which no other job sees, failed the 1.24.0 release. A full run has it;
-  # a pull request when the android component's own files changed; and a push to master, which is not
-  # a full run, when shared code changed, to keep the cache fresh. No APK: release.yml builds that.
+  # a pull request when the android component's own files changed; and a push to master when shared
+  # code changed, which is not a full run while the merge queue is on, to keep the cache fresh. No
+  # APK: release.yml builds that.
   android:
     needs: changes
     if: >-
