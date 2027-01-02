@@ -113,7 +113,8 @@ group it moves four tenths of the way to the new frets.
   would break distance as time (inferred).
 - **A struck note that fades** (verified): it flashes as the line touches it, then fades over about a
   second. The light is worked out from the song's time alone, so it is right after a pause or a jump.
-  Ours have an edge while they sound, or go dark.
+  Built on 2027-01-02: [the
+  decision](../decisions/display.md#a-struck-note-lights-up-and-fades-back-to-its-color).
 - **One painter for the screen and for PDF** (verified): the printed page is the same drawing code on
   white A4. A chord sheet on paper would be the first use here (inferred).
 

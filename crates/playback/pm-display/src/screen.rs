@@ -4695,6 +4695,9 @@ impl Screen {
                 // While it is played, edged in white, as a falling note being played is.
                 let span = (chord.start_us, chord.end_us);
                 let lit = view::is_lit(span, frame.now_us, silent, shown.darken());
+                let light =
+                    view::struck_light(chord.start_us, frame.now_us, silent, shown.darken());
+                let key_color = |key: u8| view::with_light(key_color(key), light);
                 draw_chord_length(
                     canvas,
                     frame,
@@ -4771,6 +4774,8 @@ impl Screen {
             let tone = |color: Rgb| if dim { shade(color, 0.5) } else { color };
             let span = (chord.start_us, chord.end_us);
             let lit = view::is_lit(span, frame.now_us, silent, darken);
+            let light = view::struck_light(chord.start_us, frame.now_us, silent, darken);
+            let key_color = |key: u8| view::with_light(key_color(key), light);
             let edge = |color: Rgb| if lit { view::LIT } else { tone(color) };
             let keys = chord.played(bass);
             let us_per_q = f64::from(tempo_map.tempo_at(chord.start_us).us_per_quarter.max(1));
@@ -4938,6 +4943,8 @@ impl Screen {
             let tone = |color: Rgb| if dim { shade(color, 0.5) } else { color };
             let span = (chord.start_us, chord.end_us);
             let lit = view::is_lit(span, frame.now_us, silent, darken);
+            let light = view::struck_light(chord.start_us, frame.now_us, silent, darken);
+            let key_color = |key: u8| view::with_light(key_color(key), light);
             let fingering = self.fingering(capo.shape(chord.chord), instrument);
             let notes: Vec<Option<u8>> = fingering.as_ref().map_or_else(
                 || vec![None; xs.len()],

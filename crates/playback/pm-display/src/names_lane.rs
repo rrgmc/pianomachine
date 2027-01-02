@@ -124,7 +124,8 @@ pub(crate) fn draw_cards(
         let color = if darken.darkens(card.start_us, frame.now_us) {
             mix(STAGE, card.color, 0.45)
         } else {
-            card.color
+            let light = crate::view::struck_light(card.start_us, frame.now_us, silent, darken);
+            crate::view::with_light(card.color, light)
         };
         if let Some(bar) = at.bar {
             let (a, b) = clip(bar);

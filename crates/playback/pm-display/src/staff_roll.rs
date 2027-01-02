@@ -1018,12 +1018,15 @@ fn lit(roll: &Roll, note: &RollNote) -> Option<Rgb> {
     crate::view::is_lit(span, roll.now_us, !note.sounds, roll.darken).then_some(crate::view::LIT)
 }
 
-/// `note`'s head color at `roll`'s moment: darker once it has started, as [`Roll::darken`] says.
+/// `note`'s head color at `roll`'s moment: lightened as it is struck ([`crate::view::with_light`]), or
+/// darker once it has started, as [`Roll::darken`] says.
 fn tone(roll: &Roll, note: &RollNote) -> Rgb {
     if roll.darken.darkens(note.start_us, roll.now_us) {
         shade(note.color, 0.5)
     } else {
-        note.color
+        let light =
+            crate::view::struck_light(note.start_us, roll.now_us, !note.sounds, roll.darken);
+        crate::view::with_light(note.color, light)
     }
 }
 
@@ -1883,6 +1886,20 @@ mod tests {
             ..roll(1200, &g, &key, &map)
         };
         assert_eq!(mark(&dim, &notes), (None, None));
+    }
+
+    #[test]
+    fn a_struck_head_is_lightened_and_goes_back_to_its_color() {
+        let g = treble();
+        let map = TempoMap::default();
+        let key = |_| KeySignature::C;
+        let head = |now_ms: u64| {
+            let layout = lay_out(&roll(now_ms, &g, &key, &map), &[note(1000, 3000, 72)]);
+            layout.clusters[0].1.notes[0].color
+        };
+        assert_eq!(head(999), BLUE);
+        assert!(head(1000).0 > head(1300).0 && head(1300).0 > BLUE.0);
+        assert_eq!(head(2000), BLUE, "while it still sounds");
     }
 
     #[test]

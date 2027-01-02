@@ -849,6 +849,23 @@ all, so the eye had to leave the lane to find its place.
   with [Darken sounding notes](#a-note-can-go-dark-once-it-sounds-so-the-next-one-stands-out) on,
   which darkens what has started so it does not draw the eye.
 
+## A struck note lights up, and fades back to its color
+
+**What is struck is lightened at its start and goes back to its own color over a second**, on every
+lane: falling notes, a staff's heads, and a chord's keys, strings and name (2027-01-02, asked for by
+the person). The white edge says what sounds, but not what has just started: a long note looked the
+same when struck and seconds later. The idea came from [Muskey](../research/muskey.md#smaller-ideas).
+
+- **0.4 of the way to white, half of it gone in the first 0.3 seconds.** At 0.55, tried first, a
+  dark note lost its color, which says its pitch.
+- **It goes by the song's time alone**, so it is right after a pause or a jump, and slower at a slower
+  speed.
+- **The white edge stays** for as long as the note sounds.
+- **Not with Darken struck notes on, nor in wait mode**: there what has started is not to draw the eye.
+  Not in a part that is muted or left out of a solo.
+- **Drum hits are left alone**: a hit is a flash already, and its brightness says how hard it is.
+- **The keys below keep their full color**, and there is no switch.
+
 ## Guitars and basses are written an octave up on the staff
 
 **A staff lane of guitars alone, or of basses alone, writes its notes an octave above where they

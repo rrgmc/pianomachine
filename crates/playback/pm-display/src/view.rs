@@ -670,7 +670,8 @@ impl PartView for PianoRoll {
             if paint.bends && sounding {
                 light_bent_key(frame, note, |key| paint.coloring.of(key), lit);
             }
-            pen.framed(rect, fill, edge, lines);
+            let light = struck_light(note.start_us, frame.now_us, paint.silent, paint.darken);
+            pen.framed(rect, with_light(fill, light), edge, lines);
             // A strong note is marked as a strong hit is, by a triangle across the top of the
             // box: the shape says it without touching the color, which is the note's pitch. It
             // is the white the drum tracks mark a strong hit in, on every note and whatever the
@@ -897,6 +898,7 @@ fn draw_bent(
     let dimmed = paint.darken.darkens(place.from_us, now);
     let color = paint.coloring.of(place.key);
     let (fill, edge) = note_colors(paint, color, note.velocity, sounding, dimmed);
+    let light = struck_light(place.from_us, now, paint.silent, paint.darken);
     let rect = place.rect;
     let largest = note_letter_largest(frame.keyboard.white_width());
     let lines = if sounding && !dimmed && rect.w > 4.0 && rect.h > 4.0 {
@@ -913,10 +915,11 @@ fn draw_bent(
         let b_dimmed = paint.darken.darkens(note.start_us, now);
         let b_color = paint.coloring.of(note.key);
         let (b_fill, _) = note_colors(paint, b_color, note.velocity, b_sounding, b_dimmed);
+        let b_light = struck_light(note.start_us, now, paint.silent, paint.darken);
         let (struck_half, bent_half, outline) =
             joined_halves(note_rect(frame, struck, note), rect, place.key > note.key);
-        pen.convex(&struck_half, b_fill);
-        pen.convex(&bent_half, fill);
+        pen.convex(&struck_half, with_light(b_fill, b_light));
+        pen.convex(&bent_half, with_light(fill, light));
         pen.stroke(&[bent_half[0], bent_half[2]], false, 1.0, edge);
         pen.stroke(&outline, true, lines, edge);
         // Its name in the half of its own key that is all its color.
@@ -932,7 +935,7 @@ fn draw_bent(
         }
         return;
     }
-    pen.framed(rect, fill, edge, lines);
+    pen.framed(rect, with_light(fill, light), edge, lines);
     if frame.names && !under_chord_label(frame, note_name(place.key), rect) {
         queue_label_up_to(
             names,
@@ -1523,6 +1526,40 @@ pub(crate) fn is_lit(
     !silent && !darken.darkens(start_us, now_us) && start_us <= now_us && now_us < end_us
 }
 
+/// How long what is struck takes to go back to its own color, in microseconds of the song.
+const STRUCK_US: u64 = 1_000_000;
+
+/// How far toward white what is struck is taken at the moment it is: far enough to catch the eye,
+/// not so far that its color, which is its pitch, is lost.
+const STRUCK_LIGHT: f32 = 0.4;
+
+/// How far toward white what started at `start_us` is taken at `now_us`, as it is struck:
+/// [`STRUCK_LIGHT`] at its start, gone [`STRUCK_US`] later, fast at first. It goes by the song's
+/// time alone, so it is the same after a pause or a jump. None in a `silent` part, nor where
+/// [`Darken`] darkens notes: there what has started is not to draw the eye, and wait mode stands
+/// still on the start of the notes it waits for, which keep their colors.
+pub(crate) fn struck_light(start_us: u64, now_us: u64, silent: bool, darken: Darken) -> f32 {
+    if silent || darken != Darken::Never {
+        return 0.0;
+    }
+    match now_us.checked_sub(start_us) {
+        Some(since) if since < STRUCK_US => {
+            let left = 1.0 - since as f32 / STRUCK_US as f32;
+            STRUCK_LIGHT * left * left
+        }
+        _ => 0.0,
+    }
+}
+
+/// `color` with the light of being struck ([`struck_light`]) on it.
+pub(crate) fn with_light(color: Rgb, light: f32) -> Rgb {
+    if light > 0.0 {
+        tint(color, light)
+    } else {
+        color
+    }
+}
+
 /// The four sides of a line a pixel thick just outside `r`, to mark a bar being played with
 /// [`LIT`] and leave its own color whole inside: sides full height, ends across them.
 pub(crate) fn lit_edges(r: FRect) -> [FRect; 4] {
@@ -1862,6 +1899,24 @@ mod tests {
         assert_eq!(Keys::PASSES, [Keys::White, Keys::Black]);
         assert!(Keys::White.paints(false) && !Keys::White.paints(true));
         assert!(Keys::Black.paints(true) && !Keys::Black.paints(false));
+    }
+
+    #[test]
+    fn a_struck_note_is_light_at_first_and_its_own_color_a_second_later() {
+        let light = |now| struck_light(1_000_000, now, false, Darken::Never);
+        assert_eq!(light(999_999), 0.0, "still to come");
+        assert_eq!(light(1_000_000), STRUCK_LIGHT);
+        assert!(
+            light(1_300_000) < STRUCK_LIGHT * 0.5,
+            "most of it goes at once"
+        );
+        assert!(light(1_300_000) > light(1_600_000));
+        assert_eq!(light(2_000_000), 0.0);
+        assert_eq!(with_light((10, 20, 30), 0.0), (10, 20, 30));
+        // Not in a silent part, nor where started notes go dark, wait mode's among them.
+        assert_eq!(struck_light(0, 0, true, Darken::Never), 0.0);
+        assert_eq!(struck_light(0, 0, false, Darken::Started), 0.0);
+        assert_eq!(struck_light(0, 0, false, Darken::Before), 0.0);
     }
 
     #[test]

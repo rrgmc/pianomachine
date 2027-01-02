@@ -132,8 +132,9 @@ letter is a dark shade of its note's color, or light gray on a dark note. Every 
 middle C reads C4. The number is written in that octave's color, as notes are colored by octave, a
 darker or lighter shade of it as needed to stand out on whatever color the key lights up in.
 
-A note keeps its color while it sounds, edged in white. A part that is muted, or left out
-of a solo, lights no keys.
+A note lights up as it is struck and goes back to its own color within a second, and it is edged in
+white while it sounds. Chords and the heads on a staff light up the same way. With **Darken struck
+notes** or wait mode on, none do. A part that is muted, or left out of a solo, lights no keys.
 
 Every other lane marks what is being played the same way, in white. On a lane drawn as a staff, the
 heads at the play line are ringed while they sound, and their lines edged. On a lane of chords, the
