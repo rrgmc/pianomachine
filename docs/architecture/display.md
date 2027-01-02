@@ -381,6 +381,18 @@ noteheads in the notes' colors independently of `chord_note_colors`, and `Shown:
 (`--staff-names`) adds note letters beside the noteheads independently of `note_names` and
 `neck_names`.
 
+**The light on what is struck** (`view::struck_light`, `view::with_light`): how far toward white a
+note or chord is taken is worked out from its start and the song's time alone, with no state kept, and
+put on the fill by each lane's own drawing: `PianoRoll`, the staff's `tone`, and the chord lanes'
+`key_color` and name cards. It is 0 under any `Darken` but `Never`.
+
+**Guitars and basses an octave up** (`staff_roll::octave_clef`): on an Auto clef, a lane whose parts all
+play General MIDI's guitars (programs 24 to 31, counted from 0) or all its basses (32 to 39) gets that
+instrument's clef, and `Reach::octave_up` is the reach of its notes twelve semitones up. The screen
+then moves each `RollNote::key` and the `held` bits up the same twelve, after the note's color is
+picked; the lay-out knows nothing of it. `Roll::octave` only draws the 8 (`pm_staff::draw_octave_down`),
+which `Geometry::fit` leaves room for.
+
 **A lane of notes on a staff that scrolls sideways** (`staff_roll.rs`): `Screen::lane_kinds` makes
 a lane `LaneKind::Staff` when its `Shown::lane_instruments` is `Staff` for notes
 (`LaneInstrument::for_notes`: a lane of notes keeps a guitar, ukulele or names from when it showed

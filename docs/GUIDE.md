@@ -132,8 +132,9 @@ letter is a dark shade of its note's color, or light gray on a dark note. Every 
 middle C reads C4. The number is written in that octave's color, as notes are colored by octave, a
 darker or lighter shade of it as needed to stand out on whatever color the key lights up in.
 
-A note keeps its color while it sounds, edged in white. A part that is muted, or left out
-of a solo, lights no keys.
+A note lights up as it is struck and goes back to its own color within a second, and it is edged in
+white while it sounds. Chords and the heads on a staff light up the same way. With **Darken struck
+notes** or wait mode on, none do. A part that is muted, or left out of a solo, lights no keys.
 
 Every other lane marks what is being played the same way, in white. On a lane drawn as a staff, the
 heads at the play line are ringed while they sound, and their lines edged. On a lane of chords, the
@@ -830,6 +831,11 @@ lane can stand beside lanes of keys, each player reading their own.
   treble over bass joined by a brace and split at middle C, when neither does. It is chosen for
   the whole song, so the staff never changes while it plays. **Treble**, **Bass** and **Grand** fix
   it.
+- **Guitars and basses are written an octave above where they sound**, as their printed music is, with
+  a small **8** under the clef: a lane of guitars alone on the treble clef, a lane of basses alone on
+  the bass. The sound does not change, and the keys you hold are written the same way. With other
+  instruments on the lane, or a guitar and a bass together, every note is written where it sounds. To
+  have that on a guitar's or a bass's lane too, pick a clef instead of **Auto**.
 - **The key**: the clef and the key signature stay at the left, the notes sliding under them. The
   key is the file's key signature, moved with the song's transposition. Most files played in by
   hand write none, or write C major whatever the key; for a song with none, or with C major alone,

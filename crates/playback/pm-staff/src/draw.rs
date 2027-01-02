@@ -48,6 +48,25 @@ pub fn draw_clef(pen: &mut Shapes, metrics: &StaffMetrics, clef: Clef, cx: f32, 
     }
 }
 
+/// How many steps under the bottom line the 8 of [`draw_octave_down`] reaches, for `clef`.
+#[must_use]
+pub const fn octave_down_step(clef: Clef) -> i32 {
+    match clef {
+        Clef::Treble => -6,
+        Clef::Bass => -4,
+    }
+}
+
+/// Draws the small 8 under `clef`, centered at `cx` as [`draw_clef`] is: the notes sound an octave
+/// lower than they are written, as a guitar's and a bass's do.
+pub fn draw_octave_down(pen: &mut Shapes, metrics: &StaffMetrics, clef: Clef, cx: f32, color: Rgb) {
+    /// Its size, of a time signature's digit.
+    const SCALE: f32 = 0.6;
+    let w = metrics.time_digit_width() * SCALE;
+    let top = metrics.y_for_step(octave_down_step(clef)) - metrics.line_gap * 2.0 * SCALE;
+    draw_time_digit(pen, metrics, 8, (cx - w * 0.5, top), SCALE, color);
+}
+
 /// Draws a vector G (treble) clef centered around the G4 line (`step = 2`).
 fn draw_treble_clef(pen: &mut Shapes, metrics: &StaffMetrics, cx: f32, color: Rgb) {
     let g = metrics.line_gap;

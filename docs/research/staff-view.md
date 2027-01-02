@@ -67,8 +67,9 @@ which settles the treble-or-bass, seconds, lanes, bar lines, keyboard and drums 
 the rest stay open.
 
 - **Lyrics under the staff**, each syllable under the notes it is sung on, as printed songs do.
-- **Transposing clefs** (a guitar's treble an octave down), so a guitar part sits on the staff as
-  guitar music is written.
+- **Transposing clefs** (a guitar's treble an octave down): settled on 2027-01-02, [guitars and basses
+  are written an octave
+  up](../decisions/display.md#guitars-and-basses-are-written-an-octave-up-on-the-staff).
 - **Accidentals carried through the bar**, as printed music does, rather than written on every
   note that differs from the key: the bar lines are there, but without written rhythm each note
   reads by itself.
