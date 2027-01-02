@@ -76,6 +76,38 @@ impl KeySignature {
             ..self
         }
     }
+
+    /// The key's name in English: its tonic, and `m` for a minor key, as `Bb` or `F#m`.
+    #[must_use]
+    pub fn name(self) -> String {
+        let root = (i32::from(self.fifths) * 7 + if self.minor { 9 } else { 0 }).rem_euclid(12);
+        let root = root as u8;
+        let kind = if self.minor {
+            crate::ChordKind::Min
+        } else {
+            crate::ChordKind::Maj
+        };
+        crate::Chord {
+            root,
+            kind,
+            bass: root,
+        }
+        .spelled(self)
+    }
+
+    /// The key [`KeySignature::name`] names `name`, from the start of the song, in the
+    /// fewest sharps or flats it is written with.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        (0..=7)
+            .flat_map(|n| [(n, false), (-n, false), (n, true), (-n, true)])
+            .map(|(fifths, minor)| Self {
+                time_us: 0,
+                fifths,
+                minor,
+            })
+            .find(|key| key.name() == name)
+    }
 }
 
 /// One beat of the song.
