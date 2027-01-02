@@ -209,12 +209,8 @@ mod tests {
 
     #[tokio::test]
     async fn no_app_running_is_unreachable() {
-        // A port nothing listens on: bound, read, and let go.
-        let port = std::net::TcpListener::bind("127.0.0.1:0")
-            .and_then(|l| l.local_addr())
-            .expect("port")
-            .port();
-        let client = Client::new(&pm_api::connect::loopback_url(port));
+        let closed = pm_api::testing::ClosedPort::new().expect("a port");
+        let client = Client::new(&pm_api::connect::loopback_url(closed.port()));
         assert!(matches!(
             client.play_upload(b"MThd".to_vec(), &entry()).await,
             Err(AppError::Unreachable { .. })

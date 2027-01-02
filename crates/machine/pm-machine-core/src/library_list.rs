@@ -557,11 +557,8 @@ mod tests {
     #[test]
     fn a_library_that_does_not_answer_is_said_so() {
         let scratch = Scratch::new("away");
-        // A port nothing listens on: one just let go.
-        let port = std::net::TcpListener::bind("127.0.0.1:0")
-            .and_then(|l| l.local_addr())
-            .unwrap()
-            .port();
+        let closed = pm_api::testing::ClosedPort::new().expect("a port");
+        let port = closed.port();
         let mut list = LibraryList::new(scratch.0.join("device"), None);
         list.see(vec![sighting(&"d".repeat(16), "Den", port, false)]);
         list.pick(2);

@@ -21,7 +21,7 @@ so everything below is documented here, stable, and JSON in and out.
 | `auth` | the code: made, compared, counted, kept in a cookie | `auth` (the PIN) |
 | `server` | `ApiState`, the guard, `Server` (bind and serve on a thread) | the same |
 | `connect` | `DEFAULT_PORT` (7370), `Reach`, the home network's address | the same |
-| `testing` | `TestMachine`, an in-memory app, `serve`, and `Peer`/`SeenFrom`, a simulated home network (`testing` feature) | the same; `Peer` and `SeenFrom` are new |
+| `testing` | `TestMachine`, an in-memory app, `serve`, `Peer`/`SeenFrom`, a simulated home network, and `ClosedPort`, a port held that refuses every connection, for a test of an app that is not there (`testing` feature) | the same; `Peer` and `SeenFrom` are new |
 | `page` | the admin page at `/admin/` and its files (below) | `km-admin-pages` |
 | `words` | the page's own words, a catalog in `i18n/` | `km-admin-pages`' `words` |
 

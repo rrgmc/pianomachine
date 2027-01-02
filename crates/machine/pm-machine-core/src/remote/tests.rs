@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use pm_api::dto::{SongDto, StateDto, TransportCommand, TransportDto};
-use pm_api::testing::{Peer, TestMachine};
+use pm_api::testing::{ClosedPort, Peer, TestMachine};
 use pm_api::{Controller, Server};
 use sdl3::keyboard::{Keycode, Mod};
 
@@ -113,14 +113,10 @@ fn the_code_is_sent_from_the_home_network_and_a_wrong_one_is_said() {
 
 #[test]
 fn an_app_away_fails_a_command_at_once_and_is_said_so() {
-    // A port nothing listens on.
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .and_then(|l| l.local_addr())
-        .expect("a port")
-        .port();
+    let closed = ClosedPort::new().expect("a port");
     let target = RemoteTarget {
         host: "127.0.0.1".into(),
-        port,
+        port: closed.port(),
         code: String::new(),
     };
     let client = Client::start(Api::new(target.base(), ""));
