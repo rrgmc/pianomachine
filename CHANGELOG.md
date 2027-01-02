@@ -5,6 +5,25 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.35.0] - 2027-01-02
+
+### Added
+
+- A lane can have a capo, on a fret from 1 to 7: a guitar or ukulele lane, a lane of chord names, the
+  chord sheet and a karaoke lane then show the shapes you hold, while the sound and the other lanes
+  stay as they are. Set it in the lane's settings, or start with `--lane-capo C:3`.
+- A note or chord lights up as it is struck, and goes back to its own color within a second, on every
+  lane. Darken struck notes and wait mode turn this off.
+
+### Changed
+
+- A loop's start and end land on the beat when you press **A** and **B**, **Loop** in the bottom bar, or
+  the loop's buttons in Practice, so the passage repeats evenly. **Alt+A** and **Alt+B** mark the exact
+  moment instead.
+- A staff lane of guitars alone, or of basses alone, writes the notes an octave above where they sound,
+  as their printed music does, with a small 8 under the clef. Pick a clef instead of Auto to have them
+  where they sound.
+
 ## [1.34.0] - 2027-01-01
 
 ### Added
