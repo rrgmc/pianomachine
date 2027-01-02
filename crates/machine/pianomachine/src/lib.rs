@@ -497,6 +497,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
                 ("- / =", "keys-speed"),
                 ("keys-key-up-down", "keys-transpose"),
                 ("A / B", "keys-loop"),
+                ("Alt+A / Alt+B", "keys-loop-exact"),
                 ("Backspace", "keys-clear-loop"),
                 ("M", "keys-metronome"),
                 ("Shift+M", "keys-count-in"),
@@ -5559,6 +5560,41 @@ impl App {
         }
     }
 
+    /// Marks the loop's start ([`ControlHit::LoopA`]) or its end where the song is: on the beat,
+    /// or where the song stands with `exact`.
+    fn mark_loop(&mut self, end: ControlHit, exact: bool) {
+        let (now, playing) = self.position();
+        let song = (self.loaded.as_ref())
+            .filter(|_| !exact)
+            .map(|l| Arc::clone(&l.song));
+        if end == ControlHit::LoopA {
+            let command = match song {
+                Some(song) => self.practice.press_a(&song, now, playing),
+                None => self.practice.set_a(now),
+            };
+            self.send(command);
+            let a = self.practice.loop_a.unwrap_or(now);
+            self.notify(say_hint_with(
+                "notice-loop-a",
+                "notice-loop-a-touch",
+                &[("at", clock_time(a).into())],
+            ));
+            return;
+        }
+        let set = match song {
+            Some(song) => self.practice.press_b(&song, now, playing),
+            None => self.practice.set_b(now),
+        };
+        match set {
+            LoopSet::Set(commands) => {
+                for command in commands {
+                    self.send(command);
+                }
+            }
+            LoopSet::Refused(why) => self.notify(say(why)),
+        }
+    }
+
     /// The loop button: with no loop, it starts one here; with its start set, it ends it here;
     /// with a loop, it takes it away.
     fn loop_button(&mut self) {
@@ -7123,6 +7159,9 @@ impl App {
             Keycode::Right => self.send(Command::Seek(now + SEEK_STEP_US)),
             Keycode::Home => self.send(Command::Seek(self.practice.home())),
             Keycode::A if shift => self.toggle_every_grid(),
+            // With Alt, at the exact moment rather than on the beat.
+            Keycode::A if alt => self.mark_loop(ControlHit::LoopA, true),
+            Keycode::B if alt => self.mark_loop(ControlHit::LoopB, true),
             Keycode::A => self.control(ControlHit::LoopA),
             Keycode::B => self.control(ControlHit::LoopB),
             #[cfg(feature = "midi")]
@@ -7249,7 +7288,7 @@ impl App {
 
     /// A practice aid changed, by its key or by its row in a panel.
     fn control(&mut self, hit: ControlHit) {
-        let (now, playing) = self.position();
+        let (_, playing) = self.position();
         match hit {
             ControlHit::PlayPause if playing => self.send(Command::Pause),
             ControlHit::PlayPause => {
@@ -7305,23 +7344,7 @@ impl App {
                     self.refit_screen();
                 }
             }
-            ControlHit::LoopA => {
-                let command = self.practice.set_a(now);
-                self.send(command);
-                self.notify(say_hint_with(
-                    "notice-loop-a",
-                    "notice-loop-a-touch",
-                    &[("at", clock_time(now).into())],
-                ));
-            }
-            ControlHit::LoopB => match self.practice.set_b(now) {
-                LoopSet::Set(commands) => {
-                    for command in commands {
-                        self.send(command);
-                    }
-                }
-                LoopSet::Refused(why) => self.notify(say(why)),
-            },
+            ControlHit::LoopA | ControlHit::LoopB => self.mark_loop(hit, false),
             ControlHit::ClearLoop => {
                 let command = self.practice.clear_loop();
                 self.send(command);

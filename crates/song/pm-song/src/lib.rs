@@ -17,6 +17,7 @@ mod bend;
 pub mod chords;
 mod fixes;
 mod key_estimate;
+mod looping;
 mod lyrics;
 mod parts;
 mod tempo;
@@ -34,6 +35,7 @@ pub use fixes::{
     RECENTER_GAP_US, automatic_fixes, silent_channels, suggested_fixes,
 };
 pub use key_estimate::{MAJOR_PROFILE, MINOR_PROFILE, estimate_key};
+pub use looping::LOOP_LEAD_US;
 pub use lyrics::{
     ChordMark, LyricLine, LyricsHints, SYLLABLE_DIVIDER, Syllable, is_known_encoding,
 };

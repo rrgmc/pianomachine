@@ -148,6 +148,32 @@ together.
   Its volume is the player's to set, 10%–200% of its own level (2026-11-30;
   [the keys](interface.md#the-keys-for-the-practice-aids)).
 
+## A loop's ends land on the beat
+
+**Pressing A or B marks the beat, not the moment of the press** (2027-01-02, asked for by the person).
+Until then a loop's ends were where the keys were pressed. People press late, and never twice at the
+same distance from the beat, so the repeat stumbled. The idea came from Muskey; the rules are our own,
+since a MIDI file says where its beats are.
+
+- **A goes to the nearest beat**, the dotted beats in 6/8 and the like. In a song playing, the press
+  counts as 0.15 seconds earlier, scaled by the speed. In a song stopped it counts where it stands.
+- **B makes the loop whole bars long** where that is within a beat of the press, else whole beats. Bars
+  are counted from A, not from the bar lines, so a loop can start on a pickup and still repeat evenly.
+- **Both ends go up to 40 ms ahead, alike, for a note played ahead of either beat.** In 1,383 songs of
+  the packages, 39% of the bars have a note starting that little before the bar line: a loop exactly on
+  the line would leave it out at A and cut it off at B. Moving both alike keeps the loop's length. The
+  count-in still leads into the beat.
+- **In a song whose beats are not the music's, an end goes to the nearest note** within half a second,
+  and the lengths are not made even. A file played in without a click has such beats. They are told
+  from the notes, which start all over the beat instead of at the same places in it: 86 of those 1,383
+  songs, and nearly none is in doubt. Swung and loosely played songs count as matching.
+- **Alt+A and Alt+B mark the exact moment**, and `--loop` takes exact times. A beat marked by B after an
+  exact A is as far off its beat as A is, so the loop is still even.
+- **There is no switch.** The bottom bar's Loop, the Practice panel and the phone remote mark the beat
+  too.
+- Tried with 25,940 loops of 1 to 8 bars on those songs, each press late by 0.15 seconds give or take
+  0.1: 98.5% came out as the bars meant.
+
 ## The song can wait for the player's notes on one lane
 
 **With wait mode on, the song stops at each note of one lane, the wait lane, until the player
